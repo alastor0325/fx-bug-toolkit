@@ -257,6 +257,15 @@ apply **Values that later input can change**.
   finding.
 - Cover main case, edge cases, and error paths? Readable and self-explanatory?
 - Do they actually assert the fixed invariant (not just exercise the code)?
+- Each pref in a `pushPrefEnv` is needed by this test, or has a short comment
+  that says why. Do not copy prefs from another test without a reason.
+- Scope: a constant or helper that one task uses lives inside that task. Module
+  scope only for what several functions share.
+- A helper that starts playback fails the test on an unexpected media error
+  itself. An opt-out parameter exists only if a task in the stack expects an
+  error.
+- One helper for one job: no thin wrapper around a helper that has no other
+  caller.
 
 ### Severity (use the same scale as the orchestrator)
 
