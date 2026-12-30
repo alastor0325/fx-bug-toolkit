@@ -14,6 +14,13 @@ follows [Keep a Changelog](https://keepachangelog.com/), and the project uses
   see that conversation: give `local` and `diff` the worktree path, plus anything
   else the review must know. Without a tree to review it returns a question.
 
+### Fixed
+
+- **`/review local` finds the real base** on a stacked branch or in a shallow
+  clone, where `main..HEAD` lists upstream commits.
+- **The reviewers read the patched files in the worktree** under review, not in
+  the directory where Claude Code was started.
+
 ## [0.9.0] — 2026-11-18
 
 ### Added
