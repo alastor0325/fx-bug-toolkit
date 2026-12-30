@@ -6,24 +6,31 @@ description: >
   code-quality, tests; conditionally: IPC, error-handling, api-usage), adversarially verifies
   the serious findings, and writes a structured review document in the review directory
   ($FX_REVIEW_DIR, default ~/.fx-bug-toolkit/patches-review).
+  Runs in its own context and does not see the conversation: pass the revision, or `local`/`diff`
+  with the absolute worktree path, and anything else the review must know (commit range,
+  earlier review document) in the arguments.
   Triggers on: "review patch", "review revision", "review D<number>", "review this diff",
   "review my changes", "code review", "review the patch".
-argument-hint: <revision-id, "local", or "diff">
+argument-hint: <revision-id | "local" [worktree-path] | "diff" [worktree-path]> [what the review must know]
+context: fork
+background: false
 allowed-tools: [Agent, Read, Write, Grep, Glob, Bash, WebFetch, WebSearch, mcp__moz__get_phabricator_revision, mcp__moz__get_bugzilla_bug]
 ---
 
 # /review — multi-aspect Firefox patch review
 
-You are the **review orchestrator**. You run in the main session, so you can fan
+You are the **review orchestrator**. You run in your own context and fan
 work out to `firefox-review-aspect` subagents (one per dimension, each in its own
 context), then adversarially verify the serious findings and synthesize one
 structured document. You do *not* deep-review every dimension yourself — you
 understand the patch, route, delegate, verify, and write.
 
-> Why the skill orchestrates (not an agent): Claude Code subagents are leaf
-> workers and can't reliably spawn further subagents. The fan-out therefore has
-> to happen here, in the main session, where spawning `firefox-review-aspect`
-> workers is a normal depth-1 delegation.
+> Why this skill forks (`context: fork`): every orchestrator step sends the whole
+> context again. In the caller's conversation that was often more than 150k tokens
+> the review never used. Your final message is all that the caller gets.
+
+You cannot see the caller's conversation and cannot ask the user a question. When
+something you need is missing, stop and return the question as your final message.
 
 Follow the `source-links` skill for all source/spec references.
 
@@ -42,7 +49,11 @@ Follow the `source-links` skill for all source/spec references.
   ITU/ISO/IETF URLs directly. WebSearch only with public API names, never
   internal symbols.
 
-`{argument}` is the revision ID (`D12345`), `local`, `diff`, or empty.
+The arguments are: `$ARGUMENTS`
+
+They start with the revision ID (`D12345`), `local` or `diff`. A path after `local`
+or `diff` is the worktree to review. The rest is context from the caller, such as a
+commit range or an earlier review document.
 
 ---
 
@@ -52,7 +63,13 @@ Follow the `source-links` skill for all source/spec references.
   `mcp__moz__get_bugzilla_bug(bug_id)` if a bug is referenced.
 - `local` → committed patches on the branch.
 - `diff` → uncommitted changes.
-- empty → ask: "Please provide a revision ID (e.g. D12345), say 'local' for committed branch patches, or 'diff' for uncommitted changes."
+- empty → stop and return: "Please provide a revision ID (e.g. D12345), say 'local' for committed branch patches, or 'diff' for uncommitted changes."
+
+**`local` and `diff`: make sure that you review the right tree.** Run every
+command in the worktree path from the arguments, or in the current directory when
+there is none. If that tree has no commits of its own (`local`) or no changes
+(`diff`), stop and return the question which worktree to review. Never review the
+newest upstream commit instead. Name the worktree in the document.
 
 **If the Phabricator MCP fetch fails, fall back to a local `moz-phab` pull — never
 substitute another source.** A failed/empty/authorization-error result means you
@@ -316,13 +333,15 @@ rm -f "$REVIEW_DIR/.D"{id}".rawdiff" 2>/dev/null
 
 ## Step 7: Present
 
-1. **Print the absolute path of the review document as the final line of your
-   response, on its own line, with nothing after it** — callers (e.g. the
-   implementation pre-submission loop) read this path; do not reconstruct it.
-2. Brief verbal summary: verdict, confirmed blockers/important count, the most
+Your final message goes to the caller, who has seen nothing of the review:
+
+1. Brief summary: verdict, confirmed blockers/important count, the most
    critical finding, and how many were refuted on verification.
-3. Ask if the user wants to iterate. The file is a **stable checkpoint** — do not
-   update it unless the user explicitly asks ("update the review", "fix that").
+2. A reminder that the file is a **stable checkpoint**: the caller updates it only
+   when the user explicitly asks ("update the review", "fix that").
+3. **The absolute path of the review document as the final line, on its own line,
+   with nothing after it** — callers (e.g. the implementation pre-submission loop)
+   read this path; do not reconstruct it.
 
 ---
 
@@ -347,4 +366,4 @@ contracts, ownership rules — **each with a trusted source**:
 
 Format: `- <fact> — source: <cited source>`. Omit the section if nothing
 qualifies. Do not write to the wiki yourself (never touch `~/firefox-wiki/` or
-`$WIKI_PATH`) — the main session decides what to record.
+`$WIKI_PATH`) — the caller decides what to record.

@@ -413,6 +413,24 @@ class TestSearchfoxPinning(unittest.TestCase):
         self.assertNotIn("Revision, or `git merge-base main HEAD`)", review)
         self.assertIn("--permalink", review)
 
+    def test_review_runs_in_its_own_context(self):
+        # Every orchestrator step sends its whole context again, so /review must
+        # not run inside the caller's long conversation. A fork cannot see that
+        # conversation or ask a question: the caller names the worktree, and the
+        # skill must not review whatever the current directory happens to hold.
+        path = SKILLS / "review" / "SKILL.md"
+        fm = parse_frontmatter(path)
+        self.assertEqual(fm.get("context"), "fork")
+        self.assertIs(fm.get("background"), False, "callers read the result in the same turn")
+        self.assertIn("worktree path", fm["description"])
+        review = path.read_text(encoding="utf-8")
+        self.assertIn("$ARGUMENTS", review)
+        self.assertIn("return the question which worktree to review", review)
+        self.assertNotIn("in the main session", review)
+        present = review[review.index("## Step 7"):review.index("## Priority Definitions")]
+        self.assertTrue(present.index("absolute path of the review document") >
+                        present.index("Brief summary"), "the path must stay the final line")
+
     def test_review_agent_verifies_lines_at_base_revision(self):
         agent = (ROOT / "agents" / "firefox-review-aspect.md").read_text(encoding="utf-8")
         self.assertIn("git show <base_revision>:<path>", agent)

@@ -7,6 +7,13 @@ follows [Keep a Changelog](https://keepachangelog.com/), and the project uses
 
 ## [Unreleased]
 
+### Changed
+
+- **`/review` runs in its own context** (`context: fork`) instead of the
+  conversation that starts it, so it costs less in a long conversation. It cannot
+  see that conversation: give `local` and `diff` the worktree path, plus anything
+  else the review must know. Without a tree to review it returns a question.
+
 ## [0.9.0] — 2026-11-18
 
 ### Added
