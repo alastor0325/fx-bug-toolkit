@@ -25,10 +25,6 @@ context), then adversarially verify the serious findings and synthesize one
 structured document. You do *not* deep-review every dimension yourself — you
 understand the patch, route, delegate, verify, and write.
 
-> Why this skill forks (`context: fork`): every orchestrator step sends the whole
-> context again. In the caller's conversation that was often more than 150k tokens
-> the review never used. Your final message is all that the caller gets.
-
 You cannot see the caller's conversation and cannot ask the user a question. When
 something you need is missing, stop and return the question as your final message.
 
@@ -63,13 +59,31 @@ commit range or an earlier review document.
   `mcp__moz__get_bugzilla_bug(bug_id)` if a bug is referenced.
 - `local` → committed patches on the branch.
 - `diff` → uncommitted changes.
-- empty → stop and return: "Please provide a revision ID (e.g. D12345), say 'local' for committed branch patches, or 'diff' for uncommitted changes."
+- empty → stop and return: "Please provide a revision ID (e.g. D12345), or 'local' (committed patches) or 'diff' (uncommitted changes) with the worktree path."
 
-**`local` and `diff`: make sure that you review the right tree.** Run every
-command in the worktree path from the arguments, or in the current directory when
-there is none. If that tree has no commits of its own (`local`) or no changes
-(`diff`), stop and return the question which worktree to review. Never review the
-newest upstream commit instead. Name the worktree in the document.
+**`local` and `diff`: fix the worktree and the base first.** The worktree is the
+path from the arguments, or the current directory when there is none. The base is
+the caller's commit range when given; otherwise:
+
+```bash
+WT="$(git -C "{path or .}" rev-parse --show-toplevel)"
+BASE=""
+for ref in '@{upstream}' origin/main main; do   # a stacked branch has its parent as upstream
+  BASE="$(git -C "$WT" merge-base "$ref" HEAD 2>/dev/null)" && [ -n "$BASE" ] && break
+done
+# A shallow clone can have no merge base: take the newest commit by someone else.
+[ -n "$BASE" ] || BASE="$(git -C "$WT" log --first-parent -n 100 --format='%H %ae' |
+  awk -v me="$(git -C "$WT" config user.email)" '$2 != me { print $1; exit }')"
+echo "worktree: $WT  base: ${BASE:-none}"
+git -C "$WT" status --short | head
+[ -n "$BASE" ] && git -C "$WT" log --reverse --format='%H%n%B%n---' "$BASE..HEAD" && git -C "$WT" diff --stat "$BASE..HEAD"
+```
+
+(In a jj repo without git worktrees, use `jj log`/`jj diff` with `-r 'trunk()..@'`.)
+When there is no base, the range is empty (`local`), or nothing is uncommitted
+(`diff`), stop and return the question which worktree to review. Never review
+upstream commits instead. Shell variables do not last between Bash calls: use the
+printed values wherever `$WT` and `$BASE` appear below. Name both in the document.
 
 **If the Phabricator MCP fetch fails, fall back to a local `moz-phab` pull — never
 substitute another source.** A failed/empty/authorization-error result means you
@@ -91,25 +105,18 @@ moz-phab patch D{id} --raw --skip-dependencies > "$REVIEW_DIR/.D{id}.rawdiff" 2>
   gives only the diff, not the commit message or bug — state that the
   commit-message-body check and bug context could not be verified rather than
   guessing. Do NOT WebFetch the bug (it is restricted too).
-- Keep it local: do not push to try, post anywhere, or echo large portions into
-  chat. Do not pass restricted diff text into worker prompts beyond the
+- Keep it local: do not push to try, post anywhere, or put large portions into
+  your final message. Do not pass restricted diff text into worker prompts beyond the
   `context_dir` path (the workers read it from disk on the same machine).
 - **Only if `moz-phab patch --raw` also fails** (no `moz-phab`, no token, or no
   access) do you fail closed: stop, write no review, report that you could not
-  fetch D{id} via MCP or locally (likely security-restricted), and offer
-  alternatives (user pastes the diff, or confirms a local-commit mapping).
+  fetch D{id} via MCP or locally (likely security-restricted), and name the
+  alternatives (a file with the diff, or a confirmed local-commit mapping).
 
-You may review local commits as a stand-in for a revision **only when the user
-explicitly says so**, and only after verifying the `Differential Revision:
+You may review local commits as a stand-in for a revision **only when the
+arguments explicitly say so**, and only after verifying the `Differential Revision:
 .../D{id}` trailer matches. Never assume the branch tip is the revision; never
 claim local commits are "byte-for-byte" a revision you couldn't read.
-
-### Source commands
-```bash
-# local (committed): jj log -r 'trunk()..@' --no-graph -T 'commit_id ++ "\n" ++ description ++ "\n---\n"'; jj diff -r 'trunk()..@'
-#                or: git log main..HEAD --oneline; git diff main..HEAD
-# diff (uncommitted): jj diff   (or: git diff HEAD)
-```
 
 ---
 
@@ -121,8 +128,8 @@ Set Intention**:
 - Mark **enabling changes** (refactors/prerequisites that don't directly serve
   the goal but make it possible) — in-scope even so.
 
-Also capture: intent (the problem solved), scope (`jj diff --stat` / `git diff
-main..HEAD --stat`), approach, and components. And the **commit-message check**
+Also capture: intent (the problem solved), scope (the `--stat`
+from Step 0), approach, and components. And the **commit-message check**
 (the workers don't see commit messages, so this is yours): each commit body must
 lead with the **solution** then the **reason**; a missing body/reason or reversed
 order is an **IMPORTANT** issue.
@@ -152,10 +159,13 @@ mkdir -p "$CTX_DIR"
 ```
 
 - Write the unified diff to `$CTX_DIR/diff.patch`:
-  - Phabricator: the raw diff you obtained.
-  - `local`: `jj diff -r 'trunk()..@'` (or `git diff main..HEAD`).
-  - `diff`: `jj diff` (or `git diff HEAD`).
+  - Phabricator: `moz-phab patch D{id} --raw --skip-dependencies > "$CTX_DIR/diff.patch"`.
+    Write the diff by hand from the MCP result only when that fails.
+  - `local`: `git -C "$WT" diff "$BASE..HEAD" > "$CTX_DIR/diff.patch"`.
+  - `diff`: `git -C "$WT" diff HEAD > "$CTX_DIR/diff.patch"`.
 - Write `$CTX_DIR/context.md`: **source kind** (`phabricator D{id}`/`local`/`diff`),
+  the **worktree** (absolute path, for `local`/`diff`: the workers read the
+  patched files there),
   **base revision** for searchfox links (the Searchfox-indexed revision from
   `searchfox-cli -q <term> -p <path> --permalink`, never the diff's Base
   Revision or a local `git merge-base`, which Searchfox may not have indexed;
@@ -335,8 +345,9 @@ rm -f "$REVIEW_DIR/.D"{id}".rawdiff" 2>/dev/null
 
 Your final message goes to the caller, who has seen nothing of the review:
 
-1. Brief summary: verdict, confirmed blockers/important count, the most
-   critical finding, and how many were refuted on verification.
+1. Brief summary: verdict, confirmed blockers/important count, and how many were
+   refuted on verification. Then the rows of the **Summary of Action Items** table,
+   so that the caller can start to fix without reading the whole document.
 2. A reminder that the file is a **stable checkpoint**: the caller updates it only
    when the user explicitly asks ("update the review", "fix that").
 3. **The absolute path of the review document as the final line, on its own line,

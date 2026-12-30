@@ -98,7 +98,7 @@ source plugin shown next to each.
 | `download-guard` | Asks before downloading any external file, into one safe folder |
 | `source-links` | Makes sure every code/spec reference is a real, clickable link |
 | `gecko-navigator` (agent) | Orients in the Gecko codebase and traces execution flows |
-| `firefox-review-aspect` (agent) | A single-dimension reviewer (spec/security/threading/IPC/…) that `/review` fans out to, one per dimension; also runs the adversarial verify pass. `/review` itself orchestrates from the main session |
+| `firefox-review-aspect` (agent) | A single-dimension reviewer (spec/security/threading/IPC/…) that `/review` fans out to, one per dimension; also runs the adversarial verify pass. `/review` itself orchestrates in its own forked context |
 | `close-verifier` (agent) | Checks a closing `/triage` draft (DUPLICATE, INVALID, …) with a fresh context and tries to prove it wrong; spawned by `/triage`, not directly |
 
 These are marked `user-invocable: false`, so they stay out of your command

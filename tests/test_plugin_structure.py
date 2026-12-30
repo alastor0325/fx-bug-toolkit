@@ -425,11 +425,17 @@ class TestSearchfoxPinning(unittest.TestCase):
         self.assertIn("worktree path", fm["description"])
         review = path.read_text(encoding="utf-8")
         self.assertIn("$ARGUMENTS", review)
-        self.assertIn("return the question which worktree to review", review)
-        self.assertNotIn("in the main session", review)
+        # `main..HEAD` lists upstream commits on a stacked branch or a shallow clone.
+        self.assertNotIn("main..HEAD", review)
+        self.assertIn("@{upstream}", review)
+        # The reviewers start in the caller's directory, not in the worktree.
+        context_md = review[review.index("Write `$CTX_DIR/context.md`"):review.index("## Step 3")]
+        self.assertIn("**worktree**", context_md)
+        aspect = (ROOT / "agents" / "firefox-review-aspect.md").read_text(encoding="utf-8")
+        self.assertIn("the **worktree** that\nit names", aspect)
         present = review[review.index("## Step 7"):review.index("## Priority Definitions")]
-        self.assertTrue(present.index("absolute path of the review document") >
-                        present.index("Brief summary"), "the path must stay the final line")
+        last_item = re.split(r"^\d\. ", present, flags=re.M)[-1]
+        self.assertIn("path of the review document", last_item, "callers read the final line")
 
     def test_review_agent_verifies_lines_at_base_revision(self):
         agent = (ROOT / "agents" / "firefox-review-aspect.md").read_text(encoding="utf-8")
