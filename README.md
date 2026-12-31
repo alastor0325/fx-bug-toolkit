@@ -83,7 +83,7 @@ source plugin shown next to each.
 | `/open-investigation` | Open a local web viewer to search & read all your past investigations |
 | `/triage` | Firefox bug triage for a team's components (A/V by default, DOM Core via `TRIAGE_TEAM=dom-core`) — sweep watched + untriaged bugs, write reviewable drafts |
 | `/open-triage` | Open the triage dashboard (web UI over the drafts); lazily installs it on first use |
-| `/review <D-rev\|local\|diff>` | AI patch review — routes the patch to per-aspect reviewers (**always** spec, security/memory-safety, threading, code quality, tests; **plus** IPC, error-handling, API usage when relevant), adversarially verifies the serious findings, and writes a structured review doc |
+| `/review <D-rev\|local\|diff> [worktree-path]` | AI patch review, in its own context (it does not see your conversation) — routes the patch to per-aspect reviewers (**always** spec, security/memory-safety, threading, code quality, tests; **plus** IPC, error-handling, API usage when relevant), adversarially verifies the serious findings, and writes a structured review doc |
 | `/open-review [worktree]` | Open **Revue**, the local web UI for reviewing a repo's patches by hand, on the right worktree. Pass a worktree path or a Revue worktree name; with no argument it opens the worktree the session works in, else your remembered repo (Revue's `revue init` default in `~/.revue/config.json`). Revue ≥ 0.3.2 selects the worktree at the path it is given. Lazily installs Revue on first use. Every repo shares one Revue port, and the dashboard at `/` switches between them |
 | `/open-team [team]` | Open the [firefox-review-stats](https://alastor0325.github.io/firefox-review-stats/) team dashboards (review-load distribution + a digest of what each component shipped). Opens the live site — landing page by default, or `playback`/`webrtc`/`gfx` when named. No install |
 | `/update` | Update the plugin + its CLI dependencies to the latest |
@@ -98,7 +98,7 @@ source plugin shown next to each.
 | `download-guard` | Asks before downloading any external file, into one safe folder |
 | `source-links` | Makes sure every code/spec reference is a real, clickable link |
 | `gecko-navigator` (agent) | Orients in the Gecko codebase and traces execution flows |
-| `firefox-review-aspect` (agent) | A single-dimension reviewer (spec/security/threading/IPC/…) that `/review` fans out to, one per dimension; also runs the adversarial verify pass. `/review` itself orchestrates from the main session |
+| `firefox-review-aspect` (agent) | A single-dimension reviewer (spec/security/threading/IPC/…) that `/review` fans out to, one per dimension; also runs the adversarial verify pass. `/review` itself orchestrates in its own forked context |
 | `close-verifier` (agent) | Checks a closing `/triage` draft (DUPLICATE, INVALID, …) with a fresh context and tries to prove it wrong; spawned by `/triage`, not directly |
 
 These are marked `user-invocable: false`, so they stay out of your command

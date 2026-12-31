@@ -54,8 +54,9 @@ findings carry a real searchfox URL).
 - For `mode: verify` — `finding`: a JSON object (one previously-emitted finding)
   you must confirm or refute.
 
-If `context.md` says the source kind is `local` or `diff`, the working tree
-holds the changes — Read the actual files for full context. If it is a
+If `context.md` says the source kind is `local` or `diff`, the **worktree** that
+it names holds the changes — Read the actual files there (not in your current
+directory) for full context. If it is a
 Phabricator revision, only `diff.patch` is on disk; pull surrounding context
 from searchfox at `base_revision`.
 
@@ -299,7 +300,7 @@ algorithm path.
 
 You are an adversarial skeptic. Your default posture is **the finding is wrong
 until the real code proves it right.** Read the actual code at `base_revision`
-(searchfox) or in the working tree, check the claimed invariant, and decide.
+(searchfox) or in that worktree, check the claimed invariant, and decide.
 
 - `confirmed` — the bug is real as described; the cited line and reasoning hold.
 - `refuted` — the finding is wrong (misread code, invariant already held

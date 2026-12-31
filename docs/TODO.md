@@ -293,6 +293,9 @@ and the viewer is browser-based. The launcher was bash; now `serve.py`
       are leaf workers.) Follow-ups: (a) **release bump** to ship (waiting on
       "bump"); (b) per-dimension model tiers (opus everywhere now → cost) once we
       see real token use.
+      **2026-12-30:** subagents can start subagents now (checked on Claude Code
+      2.1.358), so the skill runs with `context: fork` and no longer carries the
+      caller's conversation.
 - [ ] **Make `/review` beat `/ultrareview`** (raised 2026-06-24; **deferred — not
       now**). Compared our `/review` to Claude Code's built-in `/ultrareview`
       (cloud, async, parallel multi-agent + critique pass; targets a git branch or

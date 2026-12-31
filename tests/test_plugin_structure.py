@@ -413,6 +413,30 @@ class TestSearchfoxPinning(unittest.TestCase):
         self.assertNotIn("Revision, or `git merge-base main HEAD`)", review)
         self.assertIn("--permalink", review)
 
+    def test_review_runs_in_its_own_context(self):
+        # Every orchestrator step sends its whole context again, so /review must
+        # not run inside the caller's long conversation. A fork cannot see that
+        # conversation or ask a question: the caller names the worktree, and the
+        # skill must not review whatever the current directory happens to hold.
+        path = SKILLS / "review" / "SKILL.md"
+        fm = parse_frontmatter(path)
+        self.assertEqual(fm.get("context"), "fork")
+        self.assertIs(fm.get("background"), False, "callers read the result in the same turn")
+        self.assertIn("worktree path", fm["description"])
+        review = path.read_text(encoding="utf-8")
+        self.assertIn("$ARGUMENTS", review)
+        # `main..HEAD` lists upstream commits on a stacked branch or a shallow clone.
+        self.assertNotIn("main..HEAD", review)
+        self.assertIn("@{upstream}", review)
+        # The reviewers start in the caller's directory, not in the worktree.
+        context_md = review[review.index("Write `$CTX_DIR/context.md`"):review.index("## Step 3")]
+        self.assertIn("**worktree**", context_md)
+        aspect = (ROOT / "agents" / "firefox-review-aspect.md").read_text(encoding="utf-8")
+        self.assertIn("the **worktree** that\nit names", aspect)
+        present = review[review.index("## Step 7"):review.index("## Priority Definitions")]
+        last_item = re.split(r"^\d\. ", present, flags=re.M)[-1]
+        self.assertIn("path of the review document", last_item, "callers read the final line")
+
     def test_review_agent_verifies_lines_at_base_revision(self):
         agent = (ROOT / "agents" / "firefox-review-aspect.md").read_text(encoding="utf-8")
         self.assertIn("git show <base_revision>:<path>", agent)
