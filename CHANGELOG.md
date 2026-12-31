@@ -7,6 +7,8 @@ follows [Keep a Changelog](https://keepachangelog.com/), and the project uses
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-30
+
 ### Changed
 
 - **`/review` runs in its own context** (`context: fork`) instead of the
@@ -1006,7 +1008,8 @@ First public release.
   tutorial); GitHub Actions runs them on every push across all three OSes.
 - **Getting-started tutorial** published via GitHub Pages.
 
-[Unreleased]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.9.0...HEAD
+[Unreleased]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.10.0...HEAD
+[0.10.0]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.9.0...fx-bug-toolkit--v0.10.0
 [0.9.0]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.8.1...fx-bug-toolkit--v0.9.0
 [0.8.1]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.8.0...fx-bug-toolkit--v0.8.1
 [0.8.0]: https://github.com/alastor0325/fx-bug-toolkit/compare/fx-bug-toolkit--v0.7.3...fx-bug-toolkit--v0.8.0
